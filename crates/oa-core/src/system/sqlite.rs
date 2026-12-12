@@ -36,7 +36,7 @@ impl SqliteCharacterStore {
     }
 
     fn init(&self) -> Result<(), Error> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "CREATE TABLE IF NOT EXISTS characters (
                 id TEXT PRIMARY KEY,
@@ -66,7 +66,7 @@ impl crate::system::CharacterStore for SqliteCharacterStore {
         let data = serde_json::to_string(character)
             .map_err(|e| Error::Serialization(e.to_string()))?;
 
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "INSERT INTO characters (id, system_id, name, data, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -90,7 +90,7 @@ impl crate::system::CharacterStore for SqliteCharacterStore {
     }
 
     fn load(&self, id: &str) -> Result<Option<Character>, Error> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let data: Option<String> = conn
             .query_row(
                 "SELECT data FROM characters WHERE id = ?1",
@@ -111,7 +111,7 @@ impl crate::system::CharacterStore for SqliteCharacterStore {
     }
 
     fn delete(&mut self, id: &str) -> Result<(), Error> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         conn.execute(
             "DELETE FROM characters WHERE id = ?1",
             [id],
@@ -121,7 +121,7 @@ impl crate::system::CharacterStore for SqliteCharacterStore {
     }
 
     fn list(&self) -> Result<Vec<Character>, Error> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn
             .prepare("SELECT data FROM characters ORDER BY updated_at DESC")
             .map_err(|e| Error::Storage(format!("Failed to list characters: {e}")))?;
@@ -145,7 +145,7 @@ impl crate::system::CharacterStore for SqliteCharacterStore {
     }
 
     fn list_by_system(&self, system_id: &str) -> Result<Vec<Character>, Error> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
         let mut stmt = conn
             .prepare("SELECT data FROM characters WHERE system_id = ?1 ORDER BY updated_at DESC")
             .map_err(|e| Error::Storage(format!("Failed to list characters by system: {e}")))?;
